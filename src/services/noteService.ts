@@ -1,20 +1,21 @@
 import { generateSlug } from '../utils/generateSlug';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import type { PrismaClient } from '@prisma/client';
 
 export class NoteService {
-  static async create(title: string, content: string, authorId: number, isPublic?: boolean | undefined) {
+
+  constructor(private prisma: PrismaClient) {}
+
+  async create(title: string, content: string, authorId: number, isPublic?: boolean | undefined) {
     let slug = generateSlug(title);
     const originalSlug = slug;
     let counter = 1;
     
-    while(await prisma.note.findFirst({ where: { slug, authorId } })) {
+    while(await this.prisma.note.findFirst({ where: { slug, authorId } })) {
       slug = `${originalSlug}-${counter}`;
       counter++;
     }
     
-    return await prisma.note.create({
+    return await this.prisma.note.create({
       data: {
         title,
         content,
@@ -25,15 +26,15 @@ export class NoteService {
     });
   }
   
-  static async getAll(username: string, viewerId: number | undefined) {
-    const user = await prisma.user.findUnique({
+  async getAll(username: string, viewerId: number | undefined) {
+    const user = await this.prisma.user.findUnique({
       where: { username }
     });
     if(!user) throw new Error('Username tidak ditemukan.')
     
     const whereCondition = viewerId === user.id ? { authorId: user.id } : { authorId: user.id, isPublic: true }
     
-    return await prisma.note.findMany({
+    return await this.prisma.note.findMany({
       where: whereCondition,
       select: {
         title: true,
@@ -46,13 +47,13 @@ export class NoteService {
     });
   }
   
-  static async getByUserAndSlug(username: string, slug: string, viewerId?: number | undefined) {
-    const user = await prisma.user.findUnique({
+   async getByUserAndSlug(username: string, slug: string, viewerId?: number | undefined) {
+    const user = await this.prisma.user.findUnique({
       where: { username }
     });
     if(!user) throw new Error('User tidak ditemukan.');
     const whereCondition = viewerId === user.id ?  { slug, author: { username }} : { slug, isPublic: true, author: { username } };
-    const note = await prisma.note.findFirst({
+    const note = await this.prisma.note.findFirst({
       where: whereCondition,
       select: {
         title: true,
@@ -73,8 +74,8 @@ export class NoteService {
     return note;
   }
   
-  static async update(slug: string, title: string, content: string, authorId: number, isPublic?: boolean | undefined) {
-    const note = await prisma.note.findFirst({
+  async update(slug: string, title: string, content: string, authorId: number, isPublic?: boolean | undefined) {
+    const note = await this.prisma.note.findFirst({
       where: { slug, authorId }
     });
     if(!note) throw new Error('Notes atau Username tidak ada.');
@@ -84,7 +85,7 @@ export class NoteService {
       newSlug = generateSlug(title);
       let original = newSlug;
       let counter = 1;
-      while(await prisma.note.findFirst({
+      while(await this.prisma.note.findFirst({
         where: { slug: newSlug, authorId }
       })) {
         newSlug = `${original}-${counter}`;
@@ -92,7 +93,7 @@ export class NoteService {
       }
     }
     
-    return await prisma.note.update({
+    return await this.prisma.note.update({
       where: { id: note.id },
       data: {
         title,
@@ -103,13 +104,13 @@ export class NoteService {
     });
   }
   
-  static async delete(slug: string, authorId: number) {
-    const note = await prisma.note.findFirst({
+  async delete(slug: string, authorId: number) {
+    const note = await this.prisma.note.findFirst({
       where: { slug, authorId },
     });
     if(!note) throw new Error('Note tidak ditemukan.');
     
-    return await prisma.note.delete({
+    return await this.prisma.note.delete({
       where: { id: note.id }
     });
   }
